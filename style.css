@@ -1349,6 +1349,156 @@ body * { cursor: none !important; }
   .black-key { width: 34px; height: 86px; }
 }
 
+/* ── SOUND OVERLAY ───────────────────────────────────────── */
+.sound-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: rgba(5,5,8,0.94);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.5s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.sound-overlay.hidden { display: none; }
+.sound-box {
+  text-align: center;
+  max-width: 380px;
+  padding: 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.8);
+}
+.sound-icon { font-size: 48px; margin-bottom: 16px; }
+.sound-box h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.sound-box p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+.sound-btn {
+  display: block;
+  width: 100%;
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: 40px;
+  padding: 14px 32px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+  cursor: pointer !important;
+  transition: box-shadow 0.3s, transform 0.2s;
+}
+.sound-btn:hover {
+  box-shadow: 0 0 25px rgba(212,168,71,0.5);
+  transform: translateY(-2px);
+}
+.sound-skip {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer !important;
+  text-decoration: underline;
+  display: block;
+  width: 100%;
+}
+
+/* ── HERO SOCIALS ────────────────────────────────────────── */
+.hero-socials {
+  display: flex;
+  gap: 16px;
+  margin-top: 1.5rem;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 1.9s forwards;
+}
+.hero-social-link {
+  color: var(--muted);
+  transition: color 0.3s, transform 0.2s;
+  display: flex;
+  align-items: center;
+}
+.hero-social-link:hover { color: var(--gold); transform: translateY(-2px); }
+
+.hero-bio-short {
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 1.5s forwards;
+}
+
+/* ── ACHIEVEMENTS SECTION ────────────────────────────────── */
+.achievements { background: var(--bg); }
+.achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.ach-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px 24px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.3s var(--transition), border-color 0.3s, box-shadow 0.3s;
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity 0.6s ease calc(var(--card-delay, 0s)),
+              transform 0.6s ease calc(var(--card-delay, 0s)),
+              border-color 0.3s, box-shadow 0.3s;
+}
+.ach-card.revealed { opacity: 1; transform: translateY(0); }
+.ach-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(212,168,71,0.04) 0%, transparent 60%);
+}
+.ach-card:hover {
+  border-color: var(--gold-dim);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.4), 0 0 20px rgba(212,168,71,0.08);
+  transform: translateY(-6px) !important;
+}
+.ach-icon { font-size: 32px; margin-bottom: 12px; }
+.ach-card h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+.ach-card p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.ach-card p strong { color: var(--text); }
+.ach-card p em { color: var(--gold); font-style: normal; }
+
+@media (max-width: 900px) {
+  .achievements-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 600px) {
+  .achievements-grid { grid-template-columns: 1fr; }
+}
+
 /* ── SCROLLBAR ───────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: var(--bg); }

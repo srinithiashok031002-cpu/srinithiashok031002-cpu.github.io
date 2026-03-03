@@ -1,586 +1,511 @@
 /* ============================================================
-   SRINITHI ASHOK PORTFOLIO — Piano Scroll + Mario Notes
+   SRINITHI A PORTFOLIO — Piano Scroll + Mario Notes
+   Fixed: audio unlock, scroll detection, correct content
    ============================================================ */
 
 'use strict';
 
-// ── MARIO THEME NOTE SEQUENCE ────────────────────────────────
-// Super Mario Bros main theme — note by note on scroll
-const MARIO_NOTES = [
-  // Intro run
-  { freq: 659.25, dur: 0.12 }, // E5
-  { freq: 659.25, dur: 0.12 }, // E5
-  { freq: 0,      dur: 0.06 }, // rest
-  { freq: 659.25, dur: 0.12 }, // E5
-  { freq: 0,      dur: 0.06 }, // rest
-  { freq: 523.25, dur: 0.12 }, // C5
-  { freq: 659.25, dur: 0.18 }, // E5
-  { freq: 783.99, dur: 0.24 }, // G5 (high)
-  { freq: 0,      dur: 0.18 }, // rest
-  { freq: 392.00, dur: 0.24 }, // G4 (low)
-  // Bridge
-  { freq: 0,      dur: 0.18 },
-  { freq: 523.25, dur: 0.18 }, // C5
-  { freq: 0,      dur: 0.12 },
-  { freq: 392.00, dur: 0.18 }, // G4
-  { freq: 0,      dur: 0.12 },
-  { freq: 329.63, dur: 0.18 }, // E4
-  { freq: 0,      dur: 0.12 },
-  { freq: 440.00, dur: 0.18 }, // A4
-  { freq: 0,      dur: 0.08 },
-  { freq: 493.88, dur: 0.18 }, // B4
-  { freq: 0,      dur: 0.08 },
-  { freq: 466.16, dur: 0.12 }, // Bb4
-  { freq: 440.00, dur: 0.18 }, // A4
-  // Ascending triplet
-  { freq: 392.00, dur: 0.14 }, // G4
-  { freq: 659.25, dur: 0.14 }, // E5
-  { freq: 783.99, dur: 0.14 }, // G5
-  { freq: 880.00, dur: 0.20 }, // A5
-  { freq: 698.46, dur: 0.12 }, // F5
-  { freq: 783.99, dur: 0.12 }, // G5
-  // Resolve
-  { freq: 0,      dur: 0.10 },
-  { freq: 659.25, dur: 0.18 }, // E5
-  { freq: 523.25, dur: 0.12 }, // C5
-  { freq: 587.33, dur: 0.12 }, // D5
-  { freq: 493.88, dur: 0.18 }, // B4
-  // Repeat cycle from C5 bridge
-  { freq: 0,      dur: 0.10 },
-  { freq: 523.25, dur: 0.12 }, // C5
-  { freq: 0,      dur: 0.06 },
-  { freq: 392.00, dur: 0.12 }, // G4
-  { freq: 0,      dur: 0.06 },
-  { freq: 329.63, dur: 0.12 }, // E4
-  { freq: 0,      dur: 0.08 },
-  { freq: 440.00, dur: 0.12 }, // A4
-  { freq: 493.88, dur: 0.12 }, // B4
-  { freq: 466.16, dur: 0.10 }, // Bb4
-  { freq: 440.00, dur: 0.12 }, // A4
-  { freq: 392.00, dur: 0.12 }, // G4
-  { freq: 659.25, dur: 0.12 }, // E5
-  { freq: 783.99, dur: 0.12 }, // G5
-  { freq: 880.00, dur: 0.16 }, // A5
-  { freq: 698.46, dur: 0.10 }, // F5
-  { freq: 783.99, dur: 0.10 }, // G5
-  { freq: 0,      dur: 0.08 },
-  { freq: 659.25, dur: 0.14 }, // E5
-  { freq: 523.25, dur: 0.10 }, // C5
-  { freq: 587.33, dur: 0.10 }, // D5
-  { freq: 493.88, dur: 0.14 }, // B4
+// ── MARIO THEME NOTE SEQUENCE ─────────────────────────────────
+// Only actual notes (no silent rests) — plays note on every scroll tick
+const MARIO_MELODY = [
+  659.25, // E5
+  659.25, // E5
+  659.25, // E5
+  523.25, // C5
+  659.25, // E5
+  783.99, // G5
+  392.00, // G4
+  523.25, // C5
+  392.00, // G4
+  329.63, // E4
+  440.00, // A4
+  493.88, // B4
+  466.16, // Bb4
+  440.00, // A4
+  392.00, // G4
+  659.25, // E5
+  783.99, // G5
+  880.00, // A5
+  698.46, // F5
+  783.99, // G5
+  659.25, // E5
+  523.25, // C5
+  587.33, // D5
+  493.88, // B4
+  // repeat cycle
+  523.25, // C5
+  392.00, // G4
+  329.63, // E4
+  440.00, // A4
+  493.88, // B4
+  466.16, // Bb4
+  440.00, // A4
+  392.00, // G4
+  659.25, // E5
+  783.99, // G5
+  880.00, // A5
+  698.46, // F5
+  783.99, // G5
+  659.25, // E5
+  523.25, // C5
+  587.33, // D5
+  493.88, // B4
 ];
 
-// Piano key layout for the dock — white key frequencies
+// Map note freq to keyboard key name for display
+const NOTE_NAMES = {
+  329.63: 'E4', 349.23: 'F4', 392.00: 'G4', 440.00: 'A4',
+  466.16: 'Bb4', 493.88: 'B4', 523.25: 'C5', 587.33: 'D5',
+  659.25: 'E5', 698.46: 'F5', 739.99: 'F#5', 783.99: 'G5',
+  880.00: 'A5', 987.77: 'B5',
+};
+
+// White key frequencies for the dock (3 octaves: C4–B6)
 const WHITE_KEY_FREQS = [
   261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, // C4-B4
   523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, // C5-B5
-  1046.50, 1174.66, 1318.51, 1396.91, 1567.98, 1760.00, 1975.53 // C6-B6
+  1046.50,1174.66,1318.51,1396.91,1567.98,1760.00,1975.53, // C6-B6
 ];
 
-// Which white key index maps to each Mario note frequency
-function freqToKeyIndex(freq) {
-  if (!freq) return -1;
-  let closest = 0;
-  let minDist = Infinity;
-  WHITE_KEY_FREQS.forEach((f, i) => {
-    const d = Math.abs(f - freq);
-    if (d < minDist) { minDist = d; closest = i; }
-  });
-  return closest;
-}
-
 // ── AUDIO ENGINE ──────────────────────────────────────────────
-class PianoAudio {
-  constructor() {
-    this.ctx = null;
-    this.masterGain = null;
-    this._ready = false;
-  }
+let audioCtx = null;
+let masterGain = null;
+let audioEnabled = false;
 
-  init() {
-    if (this._ready) return;
-    try {
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.35;
-      this.masterGain.connect(this.ctx.destination);
-      this._ready = true;
-    } catch(e) { console.warn('Audio not available', e); }
-  }
-
-  playNote(freq, duration = 0.4) {
-    if (!this._ready || !freq || freq === 0) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume();
-
-    const now = this.ctx.currentTime;
-
-    // Primary oscillator (triangle — piano-ish)
-    const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    const gainNode = this.ctx.createGain();
-    const filter = this.ctx.createBiquadFilter();
-
-    osc1.type = 'triangle';
-    osc1.frequency.value = freq;
-
-    osc2.type = 'sine';
-    osc2.frequency.value = freq * 2; // one octave up for brightness
-
-    filter.type = 'lowpass';
-    filter.frequency.value = 3000;
-    filter.Q.value = 0.5;
-
-    osc1.connect(filter);
-    osc2.connect(filter);
-    filter.connect(gainNode);
-    gainNode.connect(this.masterGain);
-
-    // Piano envelope: quick attack, exponential decay
-    gainNode.gain.setValueAtTime(0, now);
-    gainNode.gain.linearRampToValueAtTime(0.8, now + 0.01);
-    gainNode.gain.exponentialRampToValueAtTime(0.3, now + 0.1);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + duration + 0.05);
-    osc2.stop(now + duration + 0.05);
-  }
-
-  // Click on piano key directly
-  playFreq(freq) {
-    this.init();
-    this.playNote(freq, 0.8);
+function initAudio() {
+  if (audioCtx) return true;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.4;
+    masterGain.connect(audioCtx.destination);
+    return true;
+  } catch (e) {
+    console.warn('AudioContext failed:', e);
+    return false;
   }
 }
 
-const audio = new PianoAudio();
+function resumeAudio() {
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
 
-// ── PIANO DOCK BUILD ───────────────────────────────────────────
+function playNote(freq, duration) {
+  if (!audioCtx || !audioEnabled) return;
+  resumeAudio();
+
+  const now = audioCtx.currentTime;
+  const dur = duration || 0.5;
+
+  // Piano-like tone: triangle (body) + sine (harmonic)
+  const osc1 = audioCtx.createOscillator();
+  const osc2 = audioCtx.createOscillator();
+  const gainNode = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+
+  osc1.type = 'triangle';
+  osc1.frequency.value = freq;
+  osc2.type = 'sine';
+  osc2.frequency.value = freq * 2;
+
+  filter.type = 'lowpass';
+  filter.frequency.value = 4000;
+  filter.Q.value = 0.3;
+
+  osc1.connect(filter);
+  osc2.connect(filter);
+  filter.connect(gainNode);
+  gainNode.connect(masterGain);
+
+  // Piano envelope: sharp attack, fast decay, slow release
+  gainNode.gain.setValueAtTime(0, now);
+  gainNode.gain.linearRampToValueAtTime(0.9, now + 0.008);
+  gainNode.gain.exponentialRampToValueAtTime(0.25, now + 0.1);
+  gainNode.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+  osc1.start(now);
+  osc2.start(now);
+  osc1.stop(now + dur + 0.02);
+  osc2.stop(now + dur + 0.02);
+}
+
+// ── SOUND OVERLAY ─────────────────────────────────────────────
+const soundOverlay = document.getElementById('soundOverlay');
+const enableSoundBtn = document.getElementById('enableSoundBtn');
+const skipSoundBtn = document.getElementById('skipSoundBtn');
+
+function dismissOverlay(withSound) {
+  if (soundOverlay) {
+    soundOverlay.style.opacity = '0';
+    soundOverlay.style.transition = 'opacity 0.4s ease';
+    setTimeout(() => soundOverlay.classList.add('hidden'), 400);
+  }
+  if (withSound) {
+    initAudio();
+    audioEnabled = true;
+    resumeAudio();
+    // Play a welcome arpeggio
+    const welcome = [523.25, 659.25, 783.99, 1046.50];
+    welcome.forEach((f, i) => setTimeout(() => playNote(f, 0.4), i * 120));
+  }
+}
+
+if (enableSoundBtn) enableSoundBtn.addEventListener('click', () => dismissOverlay(true));
+if (skipSoundBtn) skipSoundBtn.addEventListener('click', () => dismissOverlay(false));
+
+// ── PIANO DOCK ────────────────────────────────────────────────
 const pianoStage = document.getElementById('pianoStage');
 const pianoDock  = document.getElementById('pianoDock');
 const notePop    = document.getElementById('notePop');
 const pianoLabel = document.getElementById('pianoLabel');
 
-const NUM_WHITE = 21; // 3 octaves
-const BLACK_POSITIONS = [1, 2, 4, 5, 6]; // positions after each white key in octave
-// In one octave (7 white keys), black keys are after index 0,1,3,4,5 (C,D,F,G,A)
-
-let dockWhiteKeys = [];
-let dockBlackKeys = [];
+let dockWhiteEls = [];
 
 function buildPianoDock() {
+  if (!pianoStage) return;
   pianoStage.innerHTML = '';
-  dockWhiteKeys = [];
-  dockBlackKeys = [];
+  dockWhiteEls = [];
 
-  const stageWidth = window.innerWidth;
-  const whiteW = Math.max(22, Math.floor(stageWidth / NUM_WHITE));
-  const blackW = Math.round(whiteW * 0.62);
+  const W = window.innerWidth;
+  const numW = 21;
+  const wW = Math.max(20, Math.floor(W / numW));
+  const bW = Math.round(wW * 0.6);
 
-  // Create white keys
-  const whiteContainer = document.createElement('div');
-  whiteContainer.style.cssText = `display:flex; position:relative; width:100%; height:68px;`;
-  pianoStage.appendChild(whiteContainer);
+  const wrap = document.createElement('div');
+  wrap.style.cssText = `
+    position: relative; display: flex; height: 68px;
+    width: ${numW * wW}px; margin: 0 auto;
+  `;
+  pianoStage.appendChild(wrap);
 
-  for (let i = 0; i < NUM_WHITE; i++) {
-    const key = document.createElement('div');
-    key.className = 'dock-white-key';
-    key.style.width = whiteW + 'px';
-    key.dataset.keyIndex = i;
-    key.dataset.freq = WHITE_KEY_FREQS[i] || 523.25;
-    key.addEventListener('click', () => {
-      audio.init();
-      audio.playFreq(parseFloat(key.dataset.freq));
-      activateDockKey(i, 'white');
+  // White keys
+  for (let i = 0; i < numW; i++) {
+    const k = document.createElement('div');
+    k.className = 'dock-white-key';
+    k.style.width = wW + 'px';
+    k.dataset.freq = WHITE_KEY_FREQS[i] || 523.25;
+    k.title = Object.values(NOTE_NAMES)[i % Object.keys(NOTE_NAMES).length] || '';
+    k.addEventListener('click', () => {
+      if (!audioEnabled) { dismissOverlay(true); return; }
+      playNote(parseFloat(k.dataset.freq), 0.8);
+      flashWhiteKey(i);
     });
-    whiteContainer.appendChild(key);
-    dockWhiteKeys.push(key);
+    wrap.appendChild(k);
+    dockWhiteEls.push(k);
   }
 
-  // Overlay black keys
-  // Pattern per octave: after white key 0,1,  skip 2,  then 3,4,5,  skip 6
-  const octaveBlackPattern = [0, 1, 3, 4, 5]; // which white key positions get a black key after them
+  // Black keys — placed after white keys 0,1, skip 2, then 3,4,5, skip 6 in each octave
+  const blackSlots = [0, 1, 3, 4, 5]; // positions in 7-key octave that get a black key after them
   for (let oct = 0; oct < 3; oct++) {
-    for (let bp of octaveBlackPattern) {
-      const whiteIdx = oct * 7 + bp;
-      if (whiteIdx >= NUM_WHITE - 1) continue;
-      const whiteEl = dockWhiteKeys[whiteIdx];
-      if (!whiteEl) continue;
-      const bKey = document.createElement('div');
-      bKey.className = 'dock-black-key';
-      bKey.style.width = blackW + 'px';
-      const leftPx = whiteEl.offsetLeft + whiteW - Math.round(blackW / 2);
-      bKey.style.left = leftPx + 'px';
-      bKey.dataset.octave = oct;
-      bKey.dataset.pos = bp;
-      bKey.addEventListener('click', () => {
-        audio.init();
-        audio.playFreq(WHITE_KEY_FREQS[whiteIdx] * 1.06); // approx semitone up
-      });
-      whiteContainer.appendChild(bKey);
-      dockBlackKeys.push({ el: bKey, whiteIdx });
+    for (const bp of blackSlots) {
+      const wi = oct * 7 + bp;
+      if (wi >= numW - 1) continue;
+      const wEl = dockWhiteEls[wi];
+      if (!wEl) continue;
+      const bk = document.createElement('div');
+      bk.className = 'dock-black-key';
+      bk.style.width = bW + 'px';
+      bk.style.left = (wEl.offsetLeft + wW - bW / 2) + 'px';
+      wrap.appendChild(bk);
     }
   }
 }
 
-function activateDockKey(whiteIdx, _type) {
-  // Deactivate all
-  dockWhiteKeys.forEach(k => k.classList.remove('active'));
+function flashWhiteKey(idx) {
+  const k = dockWhiteEls[idx];
+  if (!k) return;
+  k.classList.add('active');
+  setTimeout(() => k.classList.remove('active'), 450);
 
-  // Activate the target
-  const key = dockWhiteKeys[whiteIdx];
-  if (key) {
-    key.classList.add('active');
-    setTimeout(() => key.classList.remove('active'), 500);
-  }
-
-  // Trigger note popup
+  // Show note popup
   if (notePop) {
+    const chars = ['♩','♪','♫','♬'];
+    notePop.textContent = chars[Math.floor(Math.random() * chars.length)];
     notePop.classList.remove('pop');
-    void notePop.offsetWidth;
+    void notePop.offsetWidth; // force reflow
     notePop.classList.add('pop');
-    const noteChar = ['♩','♪','♫','♬'][Math.floor(Math.random() * 4)];
-    notePop.textContent = noteChar;
   }
+
+  // Floating note in field
+  spawnNoteParticle();
 }
 
-// ── HERO PIANO RIBBON ──────────────────────────────────────────
+function freqToKeyIndex(freq) {
+  let best = 0, minD = Infinity;
+  WHITE_KEY_FREQS.forEach((f, i) => {
+    const d = Math.abs(f - freq);
+    if (d < minD) { minD = d; best = i; }
+  });
+  return best;
+}
+
+// ── HERO PIANO RIBBON ─────────────────────────────────────────
 function buildHeroPianoRibbon() {
   const ribbon = document.getElementById('heroPianoRibbon');
   if (!ribbon) return;
   ribbon.innerHTML = '';
 
-  const viewW = window.innerWidth;
-  const keyW = Math.max(28, Math.floor(viewW / 32));
-  const numKeys = Math.ceil(viewW / keyW) + 2;
-  const octavePattern = [1, 0, 1, 0, 1, 1, 0]; // 1=white, 0=between (black key slot)
-  const blackPatternIdx = [1, 3, 6, 8, 10]; // semitone positions
+  const vw = window.innerWidth;
+  const kW = Math.max(26, Math.floor(vw / 30));
+  const bW = Math.round(kW * 0.62);
+  const count = Math.ceil(vw / kW) + 4;
 
-  const container = document.createElement('div');
-  container.style.cssText = `
-    position:relative; display:flex; align-items:flex-start;
-    width:${viewW + keyW * 2}px; height:130px;
-    margin-left:-${keyW}px;
+  const wrap = document.createElement('div');
+  wrap.style.cssText = `
+    position: relative; display: flex; align-items: flex-start;
+    width: ${(count + 2) * kW}px; margin-left: -${kW}px;
   `;
 
-  let wIdx = 0;
-  for (let i = 0; i < numKeys; i++) {
-    const wKey = document.createElement('div');
-    wKey.className = 'ribbon-white-key';
-    wKey.style.setProperty('--k', i);
-    wKey.style.width = keyW + 'px';
-    container.appendChild(wKey);
-
-    // Place black key after certain white keys (positions 0,1,3,4,5 in octave)
-    const posInOctave = i % 7;
-    if ([0, 1, 3, 4, 5].includes(posInOctave)) {
-      const bKey = document.createElement('div');
-      bKey.className = 'ribbon-black-key';
-      bKey.style.setProperty('--k', i);
-      bKey.style.width = Math.round(keyW * 0.62) + 'px';
-      bKey.style.left = (i * keyW + keyW - Math.round(keyW * 0.62 / 2) - keyW) + 'px';
-      // We'll position them with JS after append
-      container.appendChild(bKey);
-    }
-    wIdx++;
+  for (let i = 0; i < count; i++) {
+    const wk = document.createElement('div');
+    wk.className = 'ribbon-white-key';
+    wk.style.setProperty('--k', i);
+    wk.style.width = kW + 'px';
+    wrap.appendChild(wk);
   }
 
-  ribbon.appendChild(container);
+  ribbon.appendChild(wrap);
 
-  // Re-position black keys correctly
-  const allWhiteRibbon = container.querySelectorAll('.ribbon-white-key');
-  const allBlackRibbon = container.querySelectorAll('.ribbon-black-key');
-  let bKeyIdx = 0;
-
-  allWhiteRibbon.forEach((wk, i) => {
-    const posInOctave = i % 7;
-    if ([0, 1, 3, 4, 5].includes(posInOctave)) {
-      const bk = allBlackRibbon[bKeyIdx++];
-      if (bk) {
-        bk.style.position = 'absolute';
-        bk.style.left = (wk.offsetLeft + keyW - Math.round(keyW * 0.31)) + 'px';
-      }
+  // Reposition black keys after white keys are laid out
+  const whites = wrap.querySelectorAll('.ribbon-white-key');
+  whites.forEach((wk, i) => {
+    const pos = i % 7;
+    if ([0, 1, 3, 4, 5].includes(pos)) {
+      const bk = document.createElement('div');
+      bk.className = 'ribbon-black-key';
+      bk.style.setProperty('--k', i);
+      bk.style.width = bW + 'px';
+      bk.style.position = 'absolute';
+      bk.style.left = (wk.offsetLeft + kW - bW / 2) + 'px';
+      wrap.appendChild(bk);
     }
   });
 }
 
-// Store ribbon keys for animation
-let ribbonWhiteKeys = [];
-let ribbonBlackKeys = [];
-
-// ── FOOTER PIANO ───────────────────────────────────────────────
+// ── FOOTER PIANO ──────────────────────────────────────────────
 function buildFooterPiano() {
-  const fp = document.querySelector('.footer-piano');
+  const fp = document.getElementById('footerPiano');
   if (!fp) return;
   fp.innerHTML = '';
-  const count = Math.floor(window.innerWidth / 12);
+  const count = Math.floor(window.innerWidth / 10);
   for (let i = 0; i < count; i++) {
-    const key = document.createElement('div');
+    const k = document.createElement('div');
     const isBlack = [1, 2, 4, 5, 6].includes(i % 7);
-    key.className = isBlack ? 'footer-black-key' : 'footer-white-key';
-    key.addEventListener('click', () => {
-      audio.init();
-      const noteIdx = i % MARIO_NOTES.length;
-      const freq = MARIO_NOTES.filter(n => n.freq > 0)[noteIdx % 24].freq;
-      audio.playFreq(freq);
+    k.className = isBlack ? 'footer-black-key' : 'footer-white-key';
+    k.addEventListener('click', () => {
+      if (!audioEnabled) { dismissOverlay(true); return; }
+      const noteFreqs = MARIO_MELODY;
+      playNote(noteFreqs[i % noteFreqs.length], 0.6);
     });
-    fp.appendChild(key);
+    fp.appendChild(k);
   }
 }
 
-// ── SCROLL MARIO ENGINE ────────────────────────────────────────
-let marioNoteIdx = 0;
-let lastScrollY = 0;
-let scrollAccum = 0;
-const SCROLL_PER_NOTE = 80; // pixels to scroll before playing next note
-let audioUnlocked = false;
+// ── SCROLL → MARIO NOTE ENGINE ────────────────────────────────
+let marioIdx = 0;
+let lastScrollY = window.scrollY;
+let pixelBank = 0;
+const PIXELS_PER_NOTE = 60; // how many scroll pixels trigger one note
 
 function onScroll() {
-  const scrollY = window.scrollY;
-  const delta = scrollY - lastScrollY;
-  lastScrollY = scrollY;
+  const sy = window.scrollY;
+  const delta = sy - lastScrollY;
+  lastScrollY = sy;
 
   // Show/hide piano dock
-  if (scrollY > 200) {
-    pianoDock.classList.add('visible');
-  } else {
-    pianoDock.classList.remove('visible');
-  }
+  if (pianoDock) pianoDock.classList.toggle('visible', sy > 180);
 
-  // Nav scroll class
+  // Nav scrolled style
   const nav = document.getElementById('nav');
-  if (nav) {
-    nav.classList.toggle('scrolled', scrollY > 60);
-  }
+  if (nav) nav.classList.toggle('scrolled', sy > 60);
 
-  // Scroll down detection for note trigger
+  // Hero bg rotation
+  rotateHeroBg(sy);
+
+  // Accumulate pixels — only trigger on downward scroll
   if (delta > 0) {
-    scrollAccum += delta;
-    if (scrollAccum >= SCROLL_PER_NOTE) {
-      scrollAccum = 0;
-      triggerNextMarioNote();
+    pixelBank += delta;
+    while (pixelBank >= PIXELS_PER_NOTE) {
+      pixelBank -= PIXELS_PER_NOTE;
+      fireMarioNote();
     }
   }
 
   // Update label
-  const totalScrollable = document.documentElement.scrollHeight - window.innerHeight;
-  const progress = (scrollY / totalScrollable * 100).toFixed(0);
+  const totalH = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = totalH > 0 ? Math.round((sy / totalH) * 100) : 0;
+  const freq = MARIO_MELODY[marioIdx % MARIO_MELODY.length];
+  const noteName = NOTE_NAMES[freq] || '♪';
   if (pianoLabel) {
-    const noteNames = ['C','D','E','F','G','A','B'];
-    const noteName = noteNames[marioNoteIdx % 7];
-    pianoLabel.textContent = `♪ ${noteName} — ${progress}% ♪`;
-  }
-
-  // Hero bg image switcher
-  heroBgScroll(scrollY);
-}
-
-function triggerNextMarioNote() {
-  if (!audioUnlocked) return;
-
-  const note = MARIO_NOTES[marioNoteIdx % MARIO_NOTES.length];
-  marioNoteIdx++;
-
-  if (note.freq > 0) {
-    audio.playNote(note.freq, note.dur + 0.15);
-
-    // Highlight corresponding dock key
-    const keyIdx = freqToKeyIndex(note.freq);
-    if (keyIdx >= 0) {
-      activateDockKey(keyIdx, 'white');
-
-      // Also light up hero ribbon
-      const ribbonKeys = document.querySelectorAll('.ribbon-white-key');
-      const mappedIdx = keyIdx % ribbonKeys.length;
-      ribbonKeys.forEach(k => k.classList.remove('lit'));
-      const targetKey = ribbonKeys[mappedIdx];
-      if (targetKey) {
-        targetKey.classList.add('lit');
-        setTimeout(() => targetKey.classList.remove('lit'), 400);
-      }
-    }
-
-    // Spawn a floating note in DOM
-    spawnFloatingNote();
+    pianoLabel.textContent = audioEnabled
+      ? `♪ ${noteName} — ${pct}% ♪`
+      : `♪ SCROLL TO PLAY ♪`;
   }
 }
 
-// ── HERO BG ROTATION ─────────────────────────────────────────
-function heroBgScroll(scrollY) {
+function fireMarioNote() {
+  const freq = MARIO_MELODY[marioIdx % MARIO_MELODY.length];
+  marioIdx++;
+
+  // Visual: flash piano key
+  const keyIdx = freqToKeyIndex(freq);
+  flashWhiteKey(keyIdx);
+
+  // Also light up the hero ribbon
+  const ribbonKeys = document.querySelectorAll('.ribbon-white-key');
+  if (ribbonKeys.length > 0) {
+    const ri = keyIdx % ribbonKeys.length;
+    ribbonKeys.forEach(k => k.classList.remove('lit'));
+    ribbonKeys[ri]?.classList.add('lit');
+    setTimeout(() => ribbonKeys[ri]?.classList.remove('lit'), 400);
+  }
+
+  // Audio (only if enabled)
+  if (audioEnabled) {
+    playNote(freq, 0.35);
+  }
+}
+
+// ── HERO BG ROTATION ──────────────────────────────────────────
+function rotateHeroBg(scrollY) {
+  const hero = document.querySelector('.hero');
+  if (!hero) return;
+  const heroH = hero.offsetHeight;
   const imgs = document.querySelectorAll('.hero-bg-img');
   if (imgs.length === 0) return;
-  const heroH = document.querySelector('.hero')?.offsetHeight || window.innerHeight;
   const idx = Math.min(Math.floor((scrollY / heroH) * imgs.length), imgs.length - 1);
   imgs.forEach((img, i) => img.classList.toggle('active', i === idx));
 }
 
-// ── FLOATING NOTES ────────────────────────────────────────────
-const noteChars = ['♩','♪','♫','♬','𝄞','𝄢'];
+// ── FLOATING NOTE PARTICLES ────────────────────────────────────
+const NOTE_CHARS = ['♩','♪','♫','♬','𝄞'];
 
-function spawnFloatingNote() {
+function spawnNoteParticle() {
   const pf = document.getElementById('particleField');
   if (!pf) return;
-
-  const note = document.createElement('div');
-  note.className = 'particle';
-  note.textContent = noteChars[Math.floor(Math.random() * noteChars.length)];
-  note.style.left = (Math.random() * 95) + '%';
-  note.style.bottom = '90px';
-  note.style.fontSize = (12 + Math.random() * 16) + 'px';
-  note.style.opacity = '0';
-  note.style.animationDelay = '0s';
-  note.style.animationDuration = (5 + Math.random() * 5) + 's';
-  note.style.color = Math.random() > 0.5 ? 'var(--gold)' : 'rgba(212,168,71,0.5)';
-  pf.appendChild(note);
-
-  setTimeout(() => note.remove(), 10000);
+  const el = document.createElement('div');
+  el.className = 'particle';
+  el.textContent = NOTE_CHARS[Math.floor(Math.random() * NOTE_CHARS.length)];
+  el.style.left = Math.random() * 96 + '%';
+  el.style.bottom = '95px';
+  el.style.fontSize = (12 + Math.random() * 14) + 'px';
+  el.style.color = Math.random() > 0.4 ? 'var(--gold)' : 'rgba(212,168,71,0.4)';
+  el.style.animationDuration = (5 + Math.random() * 5) + 's';
+  el.style.animationDelay = '0s';
+  pf.appendChild(el);
+  setTimeout(() => el.remove(), 11000);
 }
 
-// Ambient particle spawn
-function spawnAmbientParticles() {
+// Ambient background particles
+function spawnAmbient() {
   const pf = document.getElementById('particleField');
   if (!pf) return;
-  const note = document.createElement('div');
-  note.className = 'particle';
-  note.textContent = noteChars[Math.floor(Math.random() * noteChars.length)];
-  note.style.left = (Math.random() * 100) + 'vw';
-  note.style.bottom = (Math.random() * 20) + '%';
-  note.style.animationDelay = (Math.random() * 4) + 's';
-  note.style.animationDuration = (7 + Math.random() * 8) + 's';
-  note.style.fontSize = (10 + Math.random() * 12) + 'px';
-  note.style.opacity = '0';
-  pf.appendChild(note);
-  setTimeout(() => note.remove(), 15000);
+  const el = document.createElement('div');
+  el.className = 'particle';
+  el.textContent = NOTE_CHARS[Math.floor(Math.random() * NOTE_CHARS.length)];
+  el.style.left = Math.random() * 100 + 'vw';
+  el.style.bottom = Math.random() * 15 + '%';
+  el.style.animationDelay = Math.random() * 4 + 's';
+  el.style.animationDuration = (7 + Math.random() * 8) + 's';
+  el.style.fontSize = (9 + Math.random() * 10) + 'px';
+  pf.appendChild(el);
+  setTimeout(() => el.remove(), 15000);
 }
-setInterval(spawnAmbientParticles, 1800);
+setInterval(spawnAmbient, 2500);
 
-// ── CURSOR ───────────────────────────────────────────────────
+// ── CUSTOM CURSOR ─────────────────────────────────────────────
 const cursorNote = document.getElementById('cursorNote');
-let mouseX = 0, mouseY = 0;
-let cursorX = 0, cursorY = 0;
-
-document.addEventListener('mousemove', (e) => {
-  mouseX = e.clientX;
-  mouseY = e.clientY;
-});
-
-function animateCursor() {
-  cursorX += (mouseX - cursorX) * 0.12;
-  cursorY += (mouseY - cursorY) * 0.12;
+let mx = 0, my = 0, cx = 0, cy = 0;
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+(function animCursor() {
+  cx += (mx - cx) * 0.14;
+  cy += (my - cy) * 0.14;
   if (cursorNote) {
-    cursorNote.style.transform = `translate(${cursorX}px, ${cursorY}px)`;
+    cursorNote.style.transform = `translate(${cx}px, ${cy}px)`;
   }
-  requestAnimationFrame(animateCursor);
-}
-animateCursor();
-
-// Change cursor note on click
+  requestAnimationFrame(animCursor);
+})();
 document.addEventListener('click', () => {
   if (cursorNote) {
-    const chars = ['♩','♪','♫','♬'];
-    cursorNote.textContent = chars[Math.floor(Math.random() * chars.length)];
+    cursorNote.textContent = NOTE_CHARS[Math.floor(Math.random() * NOTE_CHARS.length)];
   }
 });
 
-// ── SKILLS PIANO INTERACTION ──────────────────────────────────
-document.querySelectorAll('.skill-key').forEach(key => {
-  key.addEventListener('click', () => {
-    audio.init();
-    audioUnlocked = true;
-    const skill = key.dataset.skill;
-    const skillFreqs = {
-      'React.js': 659.25, 'TypeScript': 698.46, 'Next.js': 783.99,
-      'Tailwind': 880.00, 'HTML5': 587.33, 'CSS3': 523.25,
-      'Figma': 493.88, 'Redux': 440.00,
-      'Node.js': 523.25, 'Python': 587.33, 'Express': 659.25,
-      'FastAPI': 698.46, 'REST API': 783.99, 'GraphQL': 880.00,
-      'WebRTC': 740.00, 'Socket.io': 659.25,
-      'MongoDB': 392.00, 'PostgreSQL': 440.00, 'MySQL': 493.88,
-      'Redis': 523.25, 'Docker': 587.33, 'AWS': 659.25,
-      'Git': 698.46, 'Linux': 783.99,
-    };
-    const freq = skillFreqs[skill] || 523.25;
-    audio.playFreq(freq);
-    key.classList.add('pressed');
-    setTimeout(() => key.classList.remove('pressed'), 300);
-  });
-
-  key.addEventListener('mouseenter', () => {
-    if (!audioUnlocked) return;
-    // subtle hover sound at lower volume — optional
-  });
-});
-
-// ── INTERSECTION OBSERVER — Section Reveals ───────────────────
-const observer = new IntersectionObserver((entries) => {
+// ── INTERSECTION OBSERVER — Reveal ────────────────────────────
+const revealObserver = new IntersectionObserver(entries => {
   entries.forEach(entry => {
     if (entry.isIntersecting) {
       entry.target.classList.add('revealed');
-      // Trigger stat counting if it's a stat card
-      if (entry.target.classList.contains('stat-card')) {
-        animateStat(entry.target);
-      }
-      observer.unobserve(entry.target);
+      revealObserver.unobserve(entry.target);
     }
   });
-}, { threshold: 0.15 });
+}, { threshold: 0.12 });
 
-document.querySelectorAll('[data-reveal], [data-reveal="left"], [data-reveal="right"]').forEach(el => {
-  observer.observe(el);
-});
+document.querySelectorAll('[data-reveal], [data-reveal="left"], [data-reveal="right"]')
+  .forEach(el => revealObserver.observe(el));
 
-// Observe stat cards
-const statObserver = new IntersectionObserver((entries) => {
+// ── STAT COUNTERS ─────────────────────────────────────────────
+const statObserver = new IntersectionObserver(entries => {
   entries.forEach(entry => {
     if (entry.isIntersecting) {
       animateStat(entry.target);
       statObserver.unobserve(entry.target);
     }
   });
-}, { threshold: 0.5 });
+}, { threshold: 0.4 });
 document.querySelectorAll('.stat-card').forEach(el => statObserver.observe(el));
 
 function animateStat(card) {
   const target = parseInt(card.dataset.count, 10);
   const numEl = card.querySelector('.stat-num');
-  if (!numEl || numEl._animated) return;
-  numEl._animated = true;
-  let current = 0;
-  const duration = 1400;
-  const step = duration / target;
-  const inc = Math.ceil(target / 60);
-  const interval = setInterval(() => {
-    current = Math.min(current + inc, target);
-    numEl.textContent = current;
-    if (current >= target) clearInterval(interval);
-  }, step * inc);
+  if (!numEl || numEl._done) return;
+  numEl._done = true;
+  let cur = 0;
+  const inc = Math.max(1, Math.ceil(target / 50));
+  const iv = setInterval(() => {
+    cur = Math.min(cur + inc, target);
+    numEl.textContent = cur;
+    if (cur >= target) clearInterval(iv);
+  }, 30);
 }
 
-// Observe exp cards for their own animation
-const expObserver = new IntersectionObserver((entries) => {
+// ── EXP CARDS ─────────────────────────────────────────────────
+const expObserver = new IntersectionObserver(entries => {
   entries.forEach(entry => {
     if (entry.isIntersecting) {
       entry.target.classList.add('revealed');
       expObserver.unobserve(entry.target);
     }
   });
-}, { threshold: 0.2 });
+}, { threshold: 0.15 });
 document.querySelectorAll('.exp-card').forEach(el => expObserver.observe(el));
 
-// ── SKILLS PIANO SCROLL-IN ANIMATION ─────────────────────────
-const skillsObserver = new IntersectionObserver((entries) => {
+// ── ACHIEVEMENT CARDS ──────────────────────────────────────────
+const achObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('revealed');
+      achObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.15 });
+document.querySelectorAll('.ach-card').forEach(el => achObserver.observe(el));
+
+// ── SKILL KEYS ANIMATION ───────────────────────────────────────
+const skillsObserver = new IntersectionObserver(entries => {
   entries.forEach(entry => {
     if (entry.isIntersecting) {
       const keys = entry.target.querySelectorAll('.skill-key');
-      keys.forEach((key, i) => {
-        key.style.opacity = '0';
-        key.style.transform = 'translateY(40px)';
+      keys.forEach((k, i) => {
+        k.style.opacity = '0';
+        k.style.transform = 'translateY(35px)';
         setTimeout(() => {
-          key.style.transition = `opacity 0.4s ease ${i * 0.04}s, transform 0.4s ease ${i * 0.04}s`;
-          key.style.opacity = '1';
-          key.style.transform = 'translateY(0)';
-        }, 100);
+          k.style.transition = `opacity 0.4s ease ${i * 0.045}s, transform 0.4s ease ${i * 0.045}s`;
+          k.style.opacity = '1';
+          k.style.transform = 'translateY(0)';
+        }, 80);
       });
       skillsObserver.unobserve(entry.target);
     }
@@ -588,116 +513,117 @@ const skillsObserver = new IntersectionObserver((entries) => {
 }, { threshold: 0.2 });
 document.querySelectorAll('.skill-keys').forEach(el => skillsObserver.observe(el));
 
-// ── AUDIO UNLOCK on first interaction ────────────────────────
-function unlockAudio() {
-  if (!audioUnlocked) {
-    audio.init();
-    audioUnlocked = true;
-    // Play a soft welcome note
-    audio.playNote(523.25, 0.3);
-    setTimeout(() => audio.playNote(659.25, 0.3), 200);
-    setTimeout(() => audio.playNote(783.99, 0.5), 400);
-  }
-}
-document.addEventListener('click', unlockAudio, { once: false });
-document.addEventListener('touchstart', unlockAudio, { once: false });
-document.addEventListener('keydown', (e) => {
-  if (e.key === ' ') { e.preventDefault(); unlockAudio(); }
+// Skill keys — click to play note
+const SKILL_NOTE_MAP = {
+  'Keyboard': 523.25, 'Piano': 659.25, 'Acoustic Guitar': 392.00,
+  'Ukulele': 440.00, 'Electronic Keyboard': 783.99, 'Sight Reading': 587.33,
+  'TCL Syllabus': 523.25, 'RSL Syllabus': 587.33, 'Music Theory': 659.25,
+  'Ear Training': 698.46, 'Music Transcription': 783.99, 'Pedagogy': 880.00,
+  'FL Studio': 523.25, 'Avid Sibelius': 587.33, 'MuseScore': 659.25,
+  'Adobe CC': 698.46, 'Music Production': 783.99, 'Arrangement': 880.00,
+};
+document.querySelectorAll('.skill-key').forEach(key => {
+  key.addEventListener('click', () => {
+    const skill = key.dataset.skill;
+    const freq = SKILL_NOTE_MAP[skill] || 523.25;
+    if (!audioEnabled) { dismissOverlay(true); return; }
+    playNote(freq, 0.7);
+    key.classList.add('pressed');
+    setTimeout(() => key.classList.remove('pressed'), 280);
+  });
 });
 
-// ── SCROLL EVENT ─────────────────────────────────────────────
-window.addEventListener('scroll', onScroll, { passive: true });
+// ── NAV BURGER ────────────────────────────────────────────────
+const navBurger = document.getElementById('navBurger');
+const navList = document.getElementById('navList');
+if (navBurger && navList) {
+  navBurger.addEventListener('click', () => {
+    const isOpen = navList.dataset.open === '1';
+    navList.dataset.open = isOpen ? '0' : '1';
+    Object.assign(navList.style, isOpen ? {
+      display: '', position: '', top: '', right: '',
+      background: '', padding: '', borderRadius: '', border: '', zIndex: ''
+    } : {
+      display: 'flex', flexDirection: 'column', position: 'absolute',
+      top: '70px', right: '5%',
+      background: 'rgba(5,5,8,0.97)', padding: '20px 28px',
+      borderRadius: '14px', border: '1px solid rgba(212,168,71,0.2)',
+      zIndex: '900', gap: '16px',
+    });
+  });
+  navList.querySelectorAll('.nav-link').forEach(a =>
+    a.addEventListener('click', () => {
+      navList.dataset.open = '0';
+      Object.assign(navList.style, {
+        display: '', position: '', top: '', right: '',
+        background: '', padding: '', borderRadius: '', border: '', zIndex: ''
+      });
+    })
+  );
+}
 
-// ── CONTACT FORM ─────────────────────────────────────────────
+// ── SMOOTH SCROLL ─────────────────────────────────────────────
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth' }); }
+  });
+});
+
+// ── CONTACT FORM ──────────────────────────────────────────────
 const contactForm = document.getElementById('contactForm');
 if (contactForm) {
-  contactForm.addEventListener('submit', (e) => {
+  contactForm.addEventListener('submit', e => {
     e.preventDefault();
-    audio.init();
-    // Play a little victory fanfare
-    const fanfare = [523.25, 659.25, 783.99, 1046.5];
-    fanfare.forEach((freq, i) => {
-      setTimeout(() => audio.playNote(freq, 0.4), i * 150);
-    });
-    const btn = contactForm.querySelector('.btn-send span');
-    if (btn) {
-      const original = btn.textContent;
-      btn.textContent = 'Message Sent ♪';
-      setTimeout(() => btn.textContent = original, 3000);
+    if (audioEnabled) {
+      [523.25, 659.25, 783.99, 1046.50].forEach((f, i) =>
+        setTimeout(() => playNote(f, 0.35), i * 130)
+      );
+    }
+    const btnSpan = contactForm.querySelector('.btn-send span');
+    if (btnSpan) {
+      const orig = btnSpan.textContent;
+      btnSpan.textContent = 'Message Sent ♪';
+      setTimeout(() => (btnSpan.textContent = orig), 3000);
     }
     contactForm.reset();
   });
 }
 
-// ── NAV BURGER ───────────────────────────────────────────────
-const navBurger = document.getElementById('navBurger');
-const navList = document.querySelector('.nav-list');
-if (navBurger && navList) {
-  navBurger.addEventListener('click', () => {
-    navList.style.display = navList.style.display === 'flex' ? 'none' : 'flex';
-    navList.style.flexDirection = 'column';
-    navList.style.position = 'absolute';
-    navList.style.top = '70px';
-    navList.style.right = '5%';
-    navList.style.background = 'rgba(5,5,8,0.98)';
-    navList.style.padding = '20px';
-    navList.style.borderRadius = '12px';
-    navList.style.border = '1px solid rgba(212,168,71,0.2)';
-    navList.style.zIndex = '900';
-  });
-  // Close on link click
-  navList.querySelectorAll('.nav-link').forEach(link => {
-    link.addEventListener('click', () => { navList.style.display = 'none'; });
-  });
-}
-
-// ── SMOOTH SCROLL for nav links ───────────────────────────────
-document.querySelectorAll('a[href^="#"]').forEach(link => {
-  link.addEventListener('click', (e) => {
-    const target = document.querySelector(link.getAttribute('href'));
-    if (target) {
-      e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth' });
-    }
-  });
-});
-
-// ── PHOTO STRIP PARALLAX ──────────────────────────────────────
-const photoItems = document.querySelectorAll('.photo-item img');
+// ── PHOTO PARALLAX ────────────────────────────────────────────
+const photoImgs = document.querySelectorAll('.photo-item img');
 window.addEventListener('scroll', () => {
-  const scrollY = window.scrollY;
-  photoItems.forEach((img, i) => {
-    const rate = (i % 2 === 0 ? 0.05 : -0.05);
-    img.style.transform = `scale(1.06) translateY(${scrollY * rate}px)`;
+  photoImgs.forEach((img, i) => {
+    const rate = i % 2 === 0 ? 0.04 : -0.04;
+    img.style.transform = `scale(1.06) translateY(${window.scrollY * rate}px)`;
   });
 }, { passive: true });
 
-// ── INIT ─────────────────────────────────────────────────────
+// ── INIT ──────────────────────────────────────────────────────
 function init() {
   buildPianoDock();
   buildHeroPianoRibbon();
   buildFooterPiano();
 
-  // Rebuild on resize
+  // Init skill key opacity
+  document.querySelectorAll('.skill-key').forEach(k => {
+    k.style.opacity = '0';
+    k.style.transform = 'translateY(30px)';
+  });
+
+  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', () => {
     buildPianoDock();
     buildHeroPianoRibbon();
     buildFooterPiano();
   });
 
-  // Initial scroll check
+  // Initial call
+  lastScrollY = window.scrollY;
   onScroll();
 
-  // Hero name entrance — letter by letter (already CSS animated)
-  // Skill keys initial state
-  document.querySelectorAll('.skill-key').forEach(k => {
-    k.style.opacity = '0';
-    k.style.transform = 'translateY(30px)';
-  });
-
-  console.log('%c🎹 Srinithi Portfolio Loaded — Scroll to play Mario theme!',
-    'color: #D4A847; font-size: 16px; font-weight: bold;');
-  console.log('%c♪ Click anywhere to unlock audio ♪', 'color: #888899;');
+  console.log('%c🎹 Srinithi A Portfolio — Piano scroll ready!', 'color:#D4A847;font-size:14px;font-weight:bold');
+  console.log('%cClick "Enable Sound" to play Mario theme note-by-note as you scroll ↓', 'color:#888899');
 }
 
 document.addEventListener('DOMContentLoaded', init);
