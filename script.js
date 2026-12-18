@@ -575,6 +575,15 @@ const contactForm = document.getElementById('contactForm');
 if (contactForm) {
   contactForm.addEventListener('submit', e => {
     e.preventDefault();
+    // Open the visitor's email app with the message pre-filled, addressed to Srinithi
+    const name = contactForm.querySelector('input[type="text"]').value.trim();
+    const email = contactForm.querySelector('input[type="email"]').value.trim();
+    const msg = contactForm.querySelector('textarea').value.trim();
+    const subject = `Message from ${name} via your website`;
+    const body = `${msg}\n\n— ${name} (${email})`;
+    window.location.href = 'mailto:srinithiashok031002@gmail.com'
+      + '?subject=' + encodeURIComponent(subject)
+      + '&body=' + encodeURIComponent(body);
     if (audioEnabled) {
       [523.25, 659.25, 783.99, 1046.50].forEach((f, i) =>
         setTimeout(() => playNote(f, 0.35), i * 130)
@@ -583,7 +592,7 @@ if (contactForm) {
     const btnSpan = contactForm.querySelector('.btn-send span');
     if (btnSpan) {
       const orig = btnSpan.textContent;
-      btnSpan.textContent = 'Message Sent ♪';
+      btnSpan.textContent = 'Opening your email app ♪';
       setTimeout(() => (btnSpan.textContent = orig), 3000);
     }
     contactForm.reset();

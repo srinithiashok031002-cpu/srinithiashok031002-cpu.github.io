@@ -371,13 +371,15 @@ body * { cursor: none !important; }
 
 .hero-tags {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: 0.6rem 1rem;
   margin-bottom: 2rem;
   opacity: 0;
   animation: fadeUp 0.8s ease 1.4s forwards;
 }
 .hero-tag {
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 2px;
